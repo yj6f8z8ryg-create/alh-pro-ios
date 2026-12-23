@@ -41,26 +41,57 @@ ALH Pro 的 iOS 图片超分移植版最小可用版本。
 > 第一次构建要下载 PyTorch、coremltools、权重并转换模型，时间会比较长；后续构建会复用权重和 pip 缓存。
 > 首次真机测试建议用一张不超过 1024×1024 的小图，确认链路和速度后再试大图。
 
-## 签名（下一阶段）
+## CI 签名构建
 
-当前 workflow 只产出未签名 IPA。
+仓库里已经准备了 `Build signed IPA` workflow。它先读取最近一次成功的
+`Build unsigned IPA` 运行，取回其中的 Core ML 模型 artifact，然后导入证书和
+描述文件，归档并导出已签名 IPA。
 
-CI 直接签名需要把以下内容放进仓库的 **Settings → Secrets and variables → Actions**：
+前提是至少有一次 `Build unsigned IPA` 运行成功（模型 artifact 有效期 30 天）。
+
+### 配置 Secrets
+
+打开 **Settings → Secrets and variables → Actions**，添加：
 
 | Secret | 内容 |
 |---|---|
-| `BUILD_CERTIFICATE_BASE64` | `.p12` 的 base64 |
+| `BUILD_CERTIFICATE_BASE64` | `.p12` 文件内容的 base64 |
 | `P12_PASSWORD` | p12 密码 |
-| `PROVISIONING_PROFILE_BASE64` | `.mobileprovision` 的 base64 |
+| `PROVISIONING_PROFILE_BASE64` | `.mobileprovision` 文件内容的 base64 |
 | `TEAM_ID` | Apple Developer Team ID |
 
-并且需要先确定：
+生成 base64（只编码文件本身，不要带 PEM 头尾）：
 
-- Bundle ID：当前默认 `com.alhpro.ios`，要和描述文件里的 App ID 一致
-- 描述文件类型：Development / Ad-Hoc / App Store
-- 目标设备 UDID 是否已加入描述文件
+```powershell
+# Windows PowerShell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\cert.p12")) | Set-Clipboard
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\profile.mobileprovision")) | Set-Clipboard
+```
 
-签名 workflow 会在首版未签名构建跑通后补上。
+```bash
+# macOS
+base64 -i cert.p12 | pbcopy
+base64 -i profile.mobileprovision | pbcopy
+```
+
+### 描述文件和证书要求
+
+- `signing_identity` 选 `Apple Development` 时，描述文件必须是 Development 类型，且目标设备 UDID 已在描述文件里。
+- `signing_identity` 选 `Apple Distribution` 时，`method` 通常选 `ad-hoc` 或 `app-store-connect`；ad-hoc 描述文件也要包含目标设备 UDID。
+- workflow 输入的 **Bundle ID** 必须和描述文件里的 App ID 一致；默认是 `com.alhpro.ios`。如果不一致，请先在 Apple Developer 后台创建对应 App ID 并重新生成描述文件。
+- p12 证书要和描述文件属于同一个 Team。
+
+### 运行
+
+打开 **Actions → Build signed IPA → Run workflow**，填写：
+
+- **method**：`development` / `ad-hoc` / `app-store-connect`
+- **signing_identity**：`Apple Development` 或 `Apple Distribution`
+- **bundle_id**：例如 `com.yourname.alhpro`
+
+成功后下载 `ALHProIOS-signed-<method>` artifact，解压得到 IPA，安装到已登记的设备。
+
+> 没有自动上传 TestFlight；`app-store-connect` 方法只生成签名 IPA，上传需要用 Xcode Organizer、Transporter 或 altool 手动完成。
 
 ## 本机 Mac 构建
 
