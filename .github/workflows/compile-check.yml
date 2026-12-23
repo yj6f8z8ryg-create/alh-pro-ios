@@ -1,0 +1,62 @@
+name: Compile check (no model)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ALHProIOS/**"
+      - "project.yml"
+      - ".github/workflows/compile-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compile-check
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Compile Swift sources
+    runs-on: macos-15
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec project.yml
+          ls -d ALHProIOS.xcodeproj
+
+      - name: Build app without model
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project ALHProIOS.xcodeproj \
+            -scheme ALHProIOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/ALHProIOS.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ENABLE_BITCODE=NO \
+            | tee build.log
+
+      - name: Upload compile logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-check-logs
+          path: build.log
+          retention-days: 7
+          if-no-files-found: ignore
