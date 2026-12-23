@@ -1,0 +1,10 @@
+build/
+weights/
+model-artifact/
+DerivedData/
+*.xcarchive
+*.xcuserstate
+*.ipa
+*.mlmodelc
+*.mlpackage
+.DS_Store

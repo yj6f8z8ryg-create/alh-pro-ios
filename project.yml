@@ -1,0 +1,51 @@
+name: ALHProIOS
+
+options:
+  bundleIdPrefix: com.alhpro
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_STRICT_CONCURRENCY: minimal
+
+targets:
+  ALHProIOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: ALHProIOS
+        excludes:
+          - "Info.plist"
+          - "Resources/RealESRGAN.mlmodelc"
+      # Filled by the "Build unsigned IPA" workflow after Core ML conversion.
+      - path: ALHProIOS/Resources/RealESRGAN.mlmodelc
+        type: folder
+        optional: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.alhpro.ios
+        PRODUCT_NAME: ALHProIOS
+        INFOPLIST_FILE: ALHProIOS/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        CODE_SIGN_STYLE: Automatic
+
+schemes:
+  ALHProIOS:
+    build:
+      targets:
+        ALHProIOS: all
+    run:
+      config: Debug
+    archive:
+      config: Release
